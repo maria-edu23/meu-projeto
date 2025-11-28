@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Loja de Produtos</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <span class="menu-toggle" id="menuToggle">☰</span>
+      <h1>Loja de Produtos</h1>
+    </div>
+    <div class="navbar-actions">
+      <button id="btnAdicionarCategoria" class="btn btn-secondary btn-nav">
+        + Categoria
+      </button>
+      <button id="btnAdicionar" class="btn btn-primary btn-nav">
+        + Produto
+      </button>
+      <button id="btnAdicionarVenda" class="btn btn-success btn-nav">
+        + Venda
+      </button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section">
+        <h3>Menu</h3>
+        <ul>
+          <li><a href="#" class="sidebar-link active" onclick="showSection('produtos')">Produtos</a></li>
+          <li><a href="#" class="sidebar-link" onclick="showSection('categorias')">Categorias</a></li>
+          <li><a href="#" class="sidebar-link" onclick="showSection('vendas')">Vendas</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Categorias</h3>
+        <ul>
+          <li><a href="#" onclick="filterByCategoria(null)">Todas</a></li>
+          <% categorias.forEach(cat => { %>
+            <li><a href="#" onclick="filterByCategoria^`(<%= cat.id %>)`"><%= cat.nome %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Estatísticas</h3>
+        <p>Total de Produtos: <strong><%= produtos.length %></strong></p>
+        <p>Categorias: <strong><%= categorias.length %></strong></p>
+        <p>Vendas: <strong id="totalVendas">-</strong></p>
+        <p>Faturamento: <strong id="totalFaturamento">R$ 0,00</strong></p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Seção de Produtos -->
+      <div id="secao-produtos" class="content-section active">
+        <% if (produtos.length === 0) { %>
+          <div class="empty-state">
+            <h2>Nenhum produto cadastrado</h2>
+            <p>Clique no botão "+ Produto" para começar!</p>
+          </div>
+        <% } else { %>
+          <div class="produtos-grid">
+            <% produtos.forEach(produto => { %>
+              <div class="card" data-categoria="<%= produto.categoriaId || '' %>">
+                <div class="card-image">
+                  <% if (produto.imagem) { %>
+                    <img src="/uploads/<%= produto.imagem %>" alt="<%= produto.nome %>">
+                  <% } else { %>
+                    <img src="https://via.placeholder.com/200x180?text=Sem+Imagem" alt="Sem imagem">
+                  <% } %>
+                </div>
+                <div class="card-content">
+                  <h3><%= produto.nome %></h3>
+                  <% if (produto.categoria) { %>
+                    <p class="categoria"><%= produto.categoria.nome %></p>
+                  <% } %>
+                  <p class="price">R$ <%= produto.preco.toFixed(2) %></p>
+                  <div class="card-actions">
+                     <button class="btn btn-primary btn-sm" onclick="editarProduto(
+                      "<%= produto.id %>", 
+                      '<%= produto.nome.replace(/'/g, "\\'") %>', 
+                      <%= produto.preco %>, 
+                      '<%= produto.imagem || '' %>', 
+                      <%= produto.categoriaId || 'null' %>
+                    )">
+                      Editar
+                    </button>
+                    <a href="/delete/<%= produto.id %>" class="btn btn-danger btn-sm" 
+                       onclick="return confirm('Tem certeza que deseja excluir este produto?')">
+                      Excluir
+                    </a>
+                  </div>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+
+      <!-- Seção de Categorias -->
+      <div id="secao-categorias" class="content-section">
+        <h2>Gerenciar Categorias</h2>
+        <div class="categorias-lista">
+          <% if (categorias.length === 0) { %>
+            <p>Nenhuma categoria cadastrada.</p>
+          <% } else { %>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Descrição</th>
+                  <th>Produtos</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% categorias.forEach(cat => { %>
+                  <tr>
+                    <td><strong><%= cat.nome %></strong></td>
+                    <td><%= cat.descricao || '-' %></td>
+                    <td><%= produtos.filter(p => p.categoriaId === cat.id).length %></td>
+                    <td>
+                      <a href="/categoria/delete/<%= cat.id %>" class="btn btn-danger btn-sm" 
+                         onclick="return confirm('Tem certeza? Isso não afetará os produtos.')">
+                        Excluir
+                      </a>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Seção de Vendas -->
+      <div id="secao-vendas" class="content-section">
+        <h2>Gerenciar Vendas</h2>
+        <div class="vendas-filtros" style="margin-bottom: 20px;">
+          <input type="date" id="dataInicio" placeholder="Data Início">
+          <input type="date" id="dataFim" placeholder="Data Fim">
+          <button class="btn btn-primary" onclick="filtrarVendas()">Filtrar</button>
+          <button class="btn btn-secondary" onclick="limparFiltro()">Limpar</button>
+        </div>
+        
+        <div class="vendas-estatisticas" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+          <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+            <h4>Total de Vendas</h4>
+            <p style="font-size: 24px; font-weight: bold; color: #333;" id="estatTotalVendas">0</p>
+          </div>
+          <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+            <h4>Valor Total</h4>
+            <p style="font-size: 24px; font-weight: bold; color: #28a745;" id="estatValorTotal">R$ 0,00</p>
+          </div>
+          <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+            <h4>Produtos Vendidos</h4>
+            <p style="font-size: 24px; font-weight: bold; color: #007bff;" id="estatProdutosVendidos">0</p>
+          </div>
+        </div>
+
+        <div class="vendas-lista">
+          <table class="table" id="tabelaVendas">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Produto</th>
+                <th>Cliente</th>
+                <th>Quantidade</th>
+                <th>Preço Unit.</th>
+                <th>Total</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="vendasTbody">
+              <tr>
+                <td colspan="7" style="text-align: center;">Carregando vendas...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Produto -->
+  <div id="modalProduto" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalProdutoTitulo">Adicionar Novo Produto</h2>
+        <span class="close" id="closeProduto">&times;</span>
+      </div>
+      <form id="formProduto" method="POST" enctype="multipart/form-data">
+        <input type="hidden" id="produtoId" name="produtoId">
+        <div class="form-group">
+          <label for="nome">Nome do Produto:</label>
+          <input type="text" id="nome" name="nome" placeholder="Digite o nome do produto" required>
+        </div>
+        
+        <div class="form-group">
+          <label for="preco">Preço (R$):</label>
+          <input type="number" id="preco" name="preco" step="0.01" min="0" placeholder="0.00" required>
+        </div>
+
+        <div class="form-group">
+          <label for="categoriaId">Categoria:</label>
+          <select id="categoriaId" name="categoriaId" class="form-select">
+            <option value="">Selecione uma categoria (opcional)</option>
+            <% categorias.forEach(categoria => { %>
+              <option value="<%= categoria.id %>"><%= categoria.nome %></option>
+            <% }) %>
+          </select>
+        </div>
+        
+        <div class="form-group">
+          <label for="imagem">Imagem do Produto:</label>
+          <input type="file" id="imagem" name="imagem" accept="image/*">
+          <small>Formatos aceitos: JPG, PNG, GIF, WEBP</small>
+          <div id="imagemAtualDiv" style="display: none; margin-top: 10px;">
+            <p><small>Imagem atual:</small></p>
+            <img id="imagemAtualPreview" src="" style="max-width: 100px; border-radius: 4px;">
+          </div>
+        </div>
+        
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btnCancelarProduto">Cancelar</button>
+          <button type="submit" class="btn btn-success" id="btnSubmitProduto">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Categoria -->
+  <div id="modalCategoria" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Adicionar Nova Categoria</h2>
+        <span class="close" id="closeCategoria">&times;</span>
+      </div>
+      <form id="formCategoria" action="/categoria/add" method="POST">
+        <div class="form-group">
+          <label for="nomeCategoria">Nome da Categoria:</label>
+          <input type="text" id="nomeCategoria" name="nome" placeholder="Digite o nome da categoria" required>
+        </div>
+        
+        <div class="form-group">
+          <label for="descricaoCategoria">Descrição:</label>
+          <input type="text" id="descricaoCategoria" name="descricao" placeholder="Descrição (opcional)">
+        </div>
+        
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btnCancelarCategoria">Cancelar</button>
+          <button type="submit" class="btn btn-success">Adicionar Categoria</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Venda -->
+  <div id="modalVenda" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalVendaTitulo">Registrar Nova Venda</h2>
+        <span class="close" id="closeVenda">&times;</span>
+      </div>
+      <form id="formVenda">
+        <input type="hidden" id="vendaId" name="vendaId">
+        
+        <div class="form-group">
+          <label for="produtoIdVenda">Produto:</label>
+          <select id="produtoIdVenda" name="produtoId" required onchange="atualizarPrecoVenda()">
+            <option value="">Selecione um produto</option>
+            <% produtos.forEach(produto => { %>
+              <option value="<%= produto.id %>" data-preco="<%= produto.preco %>">
+                <%= produto.nome %> - R$ <%= produto.preco.toFixed(2) %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+        
+        <div class="form-group">
+          <label for="quantidadeVenda">Quantidade:</label>
+          <input type="number" id="quantidadeVenda" name="quantidade" min="1" value="1" required onchange="calcularTotalVenda()">
+        </div>
+
+        <div class="form-group">
+          <label for="clienteVenda">Cliente:</label>
+          <input type="text" id="clienteVenda" name="cliente" placeholder="Nome do cliente (opcional)">
+        </div>
+
+        <div class="form-group">
+          <label for="observacoesVenda">Observações:</label>
+          <textarea id="observacoesVenda" name="observacoes" rows="3" placeholder="Observações sobre a venda (opcional)"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Preço Unitário:</label>
+          <p id="precoUnitarioDisplay" style="font-size: 18px; font-weight: bold; color: #333;">R$ 0,00</p>
+        </div>
+
+        <div class="form-group">
+          <label>Valor Total:</label>
+          <p id="valorTotalDisplay" style="font-size: 24px; font-weight: bold; color: #28a745;">R$ 0,00</p>
+        </div>
+        
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btnCancelarVenda">Cancelar</button>
+          <button type="submit" class="btn btn-success" id="btnSubmitVenda">Registrar Venda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Toggle Sidebar
+    const menuToggle = document.getElementById('menuToggle');
+    const sidebar = document.getElementById('sidebar');
+    
+    menuToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('active');
+    });
+
+    // Trocar seções
+    function showSection(section) {
+      document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+      
+      if (section === 'produtos') {
+        document.getElementById('secao-produtos').classList.add('active');
+        document.querySelectorAll('.sidebar-link')[0].classList.add('active');
+      } else if (section === 'categorias') {
+        document.getElementById('secao-categorias').classList.add('active');
+        document.querySelectorAll('.sidebar-link')[1].classList.add('active');
+      } else if (section === 'vendas') {
+        document.getElementById('secao-vendas').classList.add('active');
+        document.querySelectorAll('.sidebar-link')[2].classList.add('active');
+        carregarVendas();
+      }
+    }
+
+    // Filtrar por categoria
+    function filterByCategoria(categoriaId) {
+      const cards = document.querySelectorAll('.card');
+      cards.forEach(card => {
+        if (categoriaId === null || card.dataset.categoria == categoriaId) {
+          card.style.display = 'block';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // Modal Produto
+    const modalProduto = document.getElementById('modalProduto');
+    const btnAdicionar = document.getElementById('btnAdicionar');
+    const closeProduto = document.getElementById('closeProduto');
+    const btnCancelarProduto = document.getElementById('btnCancelarProduto');
+    const formProduto = document.getElementById('formProduto');
+
+    function abrirModalProduto() {
+      document.getElementById('modalProdutoTitulo').textContent = 'Adicionar Novo Produto';
+      document.getElementById('btnSubmitProduto').textContent = 'Adicionar';
+      formProduto.action = '/add';
+      formProduto.reset();
+      document.getElementById('produtoId').value = '';
+      document.getElementById('imagemAtualDiv').style.display = 'none';
+      modalProduto.style.display = 'block';
+    }
+
+    function editarProduto(id, nome, preco, imagem, categoriaId) {
+      document.getElementById('modalProdutoTitulo').textContent = 'Editar Produto';
+      document.getElementById('btnSubmitProduto').textContent = 'Salvar';
+      formProduto.action = '/edit/' + id;
+      document.getElementById('produtoId').value = id;
+      document.getElementById('nome').value = nome;
+      document.getElementById('preco').value = preco;
+      document.getElementById('categoriaId').value = categoriaId || '';
+      
+      if (imagem) {
+        document.getElementById('imagemAtualPreview').src = '/uploads/' + imagem;
+        document.getElementById('imagemAtualDiv').style.display = 'block';
+      }
+      
+      modalProduto.style.display = 'block';
+    }
+
+    btnAdicionar.onclick = abrirModalProduto;
+    closeProduto.onclick = () => modalProduto.style.display = 'none';
+    btnCancelarProduto.onclick = () => modalProduto.style.display = 'none';
+
+    // Modal Categoria
+    const modalCategoria = document.getElementById('modalCategoria');
+    const btnAdicionarCategoria = document.getElementById('btnAdicionarCategoria');
+    const closeCategoria = document.getElementById('closeCategoria');
+    const btnCancelarCategoria = document.getElementById('btnCancelarCategoria');
+
+    btnAdicionarCategoria.onclick = () => modalCategoria.style.display = 'block';
+    closeCategoria.onclick = () => modalCategoria.style.display = 'none';
+    btnCancelarCategoria.onclick = () => modalCategoria.style.display = 'none';
+
+    // Modal Venda
+    const modalVenda = document.getElementById('modalVenda');
+    const btnAdicionarVenda = document.getElementById('btnAdicionarVenda');
+    const closeVenda = document.getElementById('closeVenda');
+    const btnCancelarVenda = document.getElementById('btnCancelarVenda');
+    const formVenda = document.getElementById('formVenda');
+
+    function abrirModalVenda() {
+      document.getElementById('modalVendaTitulo').textContent = 'Registrar Nova Venda';
+      document.getElementById('btnSubmitVenda').textContent = 'Registrar Venda';
+      formVenda.reset();
+      document.getElementById('vendaId').value = '';
+      document.getElementById('precoUnitarioDisplay').textContent = 'R$ 0,00';
+      document.getElementById('valorTotalDisplay').textContent = 'R$ 0,00';
+      modalVenda.style.display = 'block';
+    }
+
+    function editarVenda(id, produtoId, quantidade, cliente, observacoes) {
+      document.getElementById('modalVendaTitulo').textContent = 'Editar Venda';
+      document.getElementById('btnSubmitVenda').textContent = 'Salvar Alterações';
+      document.getElementById('vendaId').value = id;
+      document.getElementById('produtoIdVenda').value = produtoId;
+      document.getElementById('quantidadeVenda').value = quantidade;
+      document.getElementById('clienteVenda').value = cliente || '';
+      document.getElementById('observacoesVenda').value = observacoes || '';
+      atualizarPrecoVenda();
+      modalVenda.style.display = 'block';
+    }
+
+    function atualizarPrecoVenda() {
+      const select = document.getElementById('produtoIdVenda');
+      const selectedOption = select.options[select.selectedIndex];
+      const preco = parseFloat(selectedOption.dataset.preco || 0);
+      document.getElementById('precoUnitarioDisplay').textContent = 'R$ ' + preco.toFixed(2);
+      calcularTotalVenda();
+    }
+
+    function calcularTotalVenda() {
+      const select = document.getElementById('produtoIdVenda');
+      const selectedOption = select.options[select.selectedIndex];
+      const preco = parseFloat(selectedOption.dataset.preco || 0);
+      const quantidade = parseInt(document.getElementById('quantidadeVenda').value || 0);
+      const total = preco * quantidade;
+      document.getElementById('valorTotalDisplay').textContent = 'R$ ' + total.toFixed(2);
+    }
+
+    async function carregarVendas() {
+      try {
+        const response = await fetch('/vendas');
+        const data = await response.json();
+        
+        // Atualizar estatísticas no sidebar
+        document.getElementById('totalVendas').textContent = data.estatisticas.totalVendas;
+        document.getElementById('totalFaturamento').textContent = 'R$ ' + data.estatisticas.valorTotal.toFixed(2);
+        
+        // Atualizar estatísticas na seção
+        document.getElementById('estatTotalVendas').textContent = data.estatisticas.totalVendas;
+        document.getElementById('estatValorTotal').textContent = 'R$ ' + data.estatisticas.valorTotal.toFixed(2);
+        document.getElementById('estatProdutosVendidos').textContent = data.estatisticas.produtosVendidos;
+        
+        // Atualizar tabela
+        const tbody = document.getElementById('vendasTbody');
+        if (data.vendas.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">Nenhuma venda registrada</td></tr>';
+        } else {
+          tbody.innerHTML = data.vendas.map(venda => {
+            const data = new Date(venda.dataVenda);
+            const dataFormatada = data.toLocaleDateString('pt-BR');
+            const clienteEscaped = (venda.cliente || '').replace(/'/g, "\\'");
+            const observacoesEscaped = (venda.observacoes || '').replace(/'/g, "\\'");
+            return `
+              <tr>
+                <td>${dataFormatada}</td>
+                <td>${venda.produto.nome}</td>
+                <td>${venda.cliente || '-'}</td>
+                <td>${venda.quantidade}</td>
+                <td>R$ ${venda.precoUnitario.toFixed(2)}</td>
+                <td>R$ ${venda.precoTotal.toFixed(2)}</td>
+                <td>
+                  <button class="btn btn-primary btn-sm" onclick="editarVenda(${venda.id}, ${venda.produtoId}, ${venda.quantidade}, '${clienteEscaped}', '${observacoesEscaped}')">Editar</button>
+                  <button class="btn btn-danger btn-sm" onclick="removerVenda(${venda.id})">Excluir</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      } catch (error) {
+        console.error('Erro ao carregar vendas:', error);
+        document.getElementById('vendasTbody').innerHTML = '<tr><td colspan="7" style="text-align: center;">Erro ao carregar vendas</td></tr>';
+      }
+    }
+
+    async function removerVenda(id) {
+      if (!confirm('Tem certeza que deseja excluir esta venda?')) {
+        return;
+      }
+      
+      try {
+        const response = await fetch('/vendas/delete/' + id, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          alert(data.message);
+          carregarVendas();
+        } else {
+          alert(data.error || 'Erro ao excluir venda');
+        }
+      } catch (error) {
+        console.error('Erro ao excluir venda:', error);
+        alert('Erro ao excluir venda');
+      }
+    }
+
+    function filtrarVendas() {
+      // Implementar filtro por data se necessário
+      carregarVendas();
+    }
+
+    function limparFiltro() {
+      document.getElementById('dataInicio').value = '';
+      document.getElementById('dataFim').value = '';
+      carregarVendas();
+    }
+
+    btnAdicionarVenda.onclick = abrirModalVenda;
+    closeVenda.onclick = () => modalVenda.style.display = 'none';
+    btnCancelarVenda.onclick = () => modalVenda.style.display = 'none';
+
+    formVenda.onsubmit = async (e) => {
+      e.preventDefault();
+      
+      const vendaId = document.getElementById('vendaId').value;
+      const isEdit = vendaId !== '';
+      
+      const formData = {
+        produtoId: document.getElementById('produtoIdVenda').value,
+        quantidade: document.getElementById('quantidadeVenda').value,
+        cliente: document.getElementById('clienteVenda').value,
+        observacoes: document.getElementById('observacoesVenda').value
+      };
+      
+      try {
+        const url = isEdit ? `/vendas/edit/${vendaId}` : '/vendas/add';
+        const method = isEdit ? 'PUT' : 'POST';
+        
+        const response = await fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          alert(data.message);
+          modalVenda.style.display = 'none';
+          carregarVendas();
+        } else {
+          alert(data.error || (isEdit ? 'Erro ao editar venda' : 'Erro ao registrar venda'));
+        }
+      } catch (error) {
+        console.error('Erro ao processar venda:', error);
+        alert('Erro ao processar venda');
+      }
+    };
+
+    // Fechar modal clicando fora
+    window.onclick = function(event) {
+      if (event.target === modalProduto) {
+        modalProduto.style.display = 'none';
+      }
+      if (event.target === modalCategoria) {
+        modalCategoria.style.display = 'none';
+      }
+      if (event.target === modalVenda) {
+        modalVenda.style.display = 'none';
+      }
+    }
+
+    // Carregar vendas ao carregar a página
+    document.addEventListener('DOMContentLoaded', function() {
+      carregarVendas();
+    });
+  </script>
+</body>
+</html>
